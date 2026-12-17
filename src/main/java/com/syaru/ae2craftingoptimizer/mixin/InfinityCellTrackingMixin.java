@@ -9,10 +9,6 @@ import com.syaru.ae2craftingoptimizer.api.TrackedCell;
 import com.syaru.ae2craftingoptimizer.runtime.InfinityRows;
 import com.syaru.ae2craftingoptimizer.runtime.InfinityStores;
 import com.syaru.ae2craftingoptimizer.runtime.TrackedCellState;
-import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import java.math.BigInteger;
-import java.util.Map;
-import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
@@ -24,6 +20,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.math.BigInteger;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * M3: ExtendedAE Plus 1.5.5 infinity cells journal the keys their MODULATE insert and extract moved,
@@ -48,84 +48,81 @@ public abstract class InfinityCellTrackingMixin implements TrackedCell, Infinity
     private long aco$dataGeneration = InfinityStores.UNSEEN;
 
     @Shadow
-    protected abstract Object2ObjectMap<AEKey, BigInteger> getCellStoredMap();
-
-    @Shadow
     protected abstract InfinityDataStorage getExistingCellStorage();
-
-    @Unique
-    private InfinityDataStorage aco$storage() {
-        long generation = InfinityStores.generation();
-        CompoundTag tag = self.getTag();
-        if (aco$dataGeneration != generation || aco$dataTag != tag) {
-            aco$data = getExistingCellStorage();
-            aco$dataGeneration = generation;
-            aco$dataTag = tag;
-        }
-        return aco$data;
-    }
-
-    @Unique
-    private BigInteger aco$row(AEKey key) {
-        InfinityDataStorage data = aco$storage();
-        return data == null ? null : data.amounts.get(key);
-    }
 
     @Override
     public TrackedCellState aco$trackState() {
-        return aco$state;
+        return this.aco$state;
     }
 
     @Override
-    public long aco$listedAmount(AEKey key) {
-        return InfinityRows.clamp(aco$row(key));
+    public long aco$listedAmount(final AEKey key) {
+        return InfinityRows.clamp(this.aco$row(key));
+    }
+
+    @Unique
+    private BigInteger aco$row(final AEKey key) {
+        final InfinityDataStorage data = this.aco$storage();
+        return data == null ? null : data.amounts.get(key);
+    }
+
+    @Unique
+    private InfinityDataStorage aco$storage() {
+        final long generation = InfinityStores.generation();
+        final CompoundTag tag = this.self.getTag();
+        if (this.aco$dataGeneration != generation || this.aco$dataTag != tag) {
+            this.aco$data = this.getExistingCellStorage();
+            this.aco$dataGeneration = generation;
+            this.aco$dataTag = tag;
+        }
+        return this.aco$data;
     }
 
     @Override
-    public long aco$listInto(long listed, AEKey key) {
-        return InfinityRows.listInto(listed, aco$row(key));
+    public long aco$listInto(final long listed, final AEKey key) {
+        return InfinityRows.listInto(listed, this.aco$row(key));
     }
 
     @Override
     public Object aco$storeIdentity() {
-        InfinityDataStorage data = aco$storage();
+        final InfinityDataStorage data = this.aco$storage();
         return data == null ? this : data;
     }
 
     @Override
-    public boolean aco$holds(AEKey key) {
-        BigInteger amount = aco$row(key);
+    public boolean aco$holds(final AEKey key) {
+        final BigInteger amount = this.aco$row(key);
         return amount != null && amount.signum() > 0;
     }
 
     @Override
-    public BigInteger aco$exactAmount(AEKey key) {
-        BigInteger amount = aco$row(key);
+    public BigInteger aco$exactAmount(final AEKey key) {
+        final BigInteger amount = this.aco$row(key);
         return amount == null || amount.signum() <= 0 ? BigInteger.ZERO : amount;
     }
 
     @Override
     public Map<AEKey, BigInteger> aco$uncachedRows() {
-        return getCellStoredMap();
+        return this.getExistingCellStorage().amounts;
     }
 
     @Inject(method = {"insert", "extract"}, at = @At("RETURN"), require = 2)
-    private void aco$moved(AEKey what, long amount, Actionable mode, IActionSource source,
-            CallbackInfoReturnable<Long> cir) {
+    private void aco$moved(final AEKey what, final long amount, final Actionable mode, final IActionSource source,
+                           final CallbackInfoReturnable<Long> cir) {
         if (mode == Actionable.MODULATE && cir.getReturnValue() > 0) {
-            aco$state.onMutation(what);
+            this.aco$state.onMutation(what);
         }
     }
 
     /** The cell removes its own UUID: the cached storage is dropped before anything reads it. */
     @Inject(method = "clearCellData", at = @At("HEAD"), require = 1)
-    private void aco$uuidCleared(CallbackInfo ci) {
-        aco$dataGeneration = InfinityStores.UNSEEN;
+    private void aco$uuidCleared(final CallbackInfo ci) {
+        this.aco$dataGeneration = InfinityStores.UNSEEN;
     }
 
     /** The cell writes a new UUID: the cached storage is dropped before anything reads it. */
     @Inject(method = "assignNewUUID", at = @At("HEAD"), require = 1)
-    private void aco$uuidAssigned(CallbackInfoReturnable<UUID> cir) {
-        aco$dataGeneration = InfinityStores.UNSEEN;
+    private void aco$uuidAssigned(final CallbackInfoReturnable<UUID> cir) {
+        this.aco$dataGeneration = InfinityStores.UNSEEN;
     }
 }

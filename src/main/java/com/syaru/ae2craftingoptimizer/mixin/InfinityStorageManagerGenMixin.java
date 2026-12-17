@@ -15,12 +15,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "com.extendedae_plus.util.storage.InfinityStorageManager", remap = false)
 public abstract class InfinityStorageManagerGenMixin {
     @Inject(method = {"updateCell", "removeCell"}, at = @At("HEAD"), require = 2)
-    private void aco$cellsChanged(CallbackInfo ci) {
+    private void aco$cellsChanged(final CallbackInfo ci) {
         InfinityStores.bump();
     }
 
-    @Inject(method = {"<init>()V", "<init>(Ljava/util/Map;)V"}, at = @At("RETURN"), require = 2)
-    private void aco$managerCreated(CallbackInfo ci) {
+    @Inject(method = {
+            "<init>()V",
+            "<init>(Lit/unimi/dsi/fastutil/objects/Object2ObjectMap;)V"
+    }, at = @At("RETURN"), require = 2)
+    private void aco$managerCreated(final CallbackInfo ci) {
         InfinityStores.bump();
     }
 }
